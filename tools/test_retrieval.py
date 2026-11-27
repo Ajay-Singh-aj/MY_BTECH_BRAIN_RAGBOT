@@ -3,23 +3,18 @@ from pathlib import Path
 
 import faiss
 from sentence_transformers import SentenceTransformer
+from config import EMBEDDINGS_DIR, EMBEDDING_MODEL
 
 
 # ============================================================
 # CONFIG
 # ============================================================
 
-INDEX_FILE = Path(
-    "processed/embeddings/index.faiss"
-)
+INDEX_FILE = EMBEDDINGS_DIR / "index.faiss"
 
-METADATA_FILE = Path(
-    "processed/embeddings/metadata.jsonl"
-)
+METADATA_FILE = EMBEDDINGS_DIR / "metadata.jsonl"
 
-MODEL_NAME = (
-    "sentence-transformers/all-MiniLM-L6-v2"
-)
+MODEL_NAME = EMBEDDING_MODEL
 
 TOP_K = 5
 

@@ -1,9 +1,10 @@
 import json
 from collections import Counter, defaultdict
 from pathlib import Path
+from config import CLEAN_DIR
 
 
-INPUT_FILE = Path("processed/clean/clean_pages.jsonl")
+INPUT_FILE = CLEAN_DIR / "clean_pages.jsonl"
 
 
 print("=" * 70)

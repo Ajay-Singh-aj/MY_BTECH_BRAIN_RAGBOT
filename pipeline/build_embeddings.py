@@ -4,26 +4,23 @@ from pathlib import Path
 import numpy as np
 import faiss
 from sentence_transformers import SentenceTransformer
+from config import CHUNKS_DIR, EMBEDDINGS_DIR, EMBEDDING_MODEL
 
 
 # ============================================================
 # CONFIG
 # ============================================================
 
-INPUT_FILE = Path(
-    "processed/chunks/chunks.jsonl"
-)
+INPUT_FILE = CHUNKS_DIR / "chunks.jsonl"
 
-OUTPUT_DIR = Path(
-    "processed/embeddings"
-)
+OUTPUT_DIR = EMBEDDINGS_DIR
 
 INDEX_FILE = OUTPUT_DIR / "index.faiss"
 METADATA_FILE = OUTPUT_DIR / "metadata.jsonl"
 STATS_FILE = OUTPUT_DIR / "embedding_stats.json"
 
 # Good general-purpose retrieval model.
-MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
+MODEL_NAME = EMBEDDING_MODEL
 
 # Batch size. Lower this if RAM becomes a problem.
 BATCH_SIZE = 32

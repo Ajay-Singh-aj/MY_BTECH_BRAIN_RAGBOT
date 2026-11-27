@@ -1,7 +1,8 @@
 from pathlib import Path
 from collections import Counter
+from config import CORPUS_DIR
 
-COURSES_DIR = Path(r"C:\Users\ajay singh\Desktop\courses")
+COURSES_DIR = CORPUS_DIR
 
 if not COURSES_DIR.exists():
     print("ERROR: courses folder was not found.")

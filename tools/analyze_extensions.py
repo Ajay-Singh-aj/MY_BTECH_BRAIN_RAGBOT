@@ -1,7 +1,8 @@
 from pathlib import Path
 from collections import Counter
+from config import require_corpus
 
-COURSES_DIR = Path(r"C:\Users\ajay singh\Desktop\courses")
+COURSES_DIR = require_corpus()
 
 extensions = Counter()
 

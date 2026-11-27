@@ -1,9 +1,10 @@
 import json
 from collections import Counter, defaultdict
 from pathlib import Path
+from config import OCR_DIR
 
-OCR_FILE = Path("processed/ocr/pdf_pages_ocr.jsonl")
-ERROR_FILE = Path("processed/ocr/ocr_errors.jsonl")
+OCR_FILE = OCR_DIR / "pdf_pages_ocr.jsonl"
+ERROR_FILE = OCR_DIR / "ocr_errors.jsonl"
 
 
 def load_jsonl(path):

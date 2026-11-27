@@ -3,14 +3,15 @@ import hashlib
 import re
 from pathlib import Path
 from collections import Counter, defaultdict
+from config import CLEAN_DIR, CHUNKS_DIR
 
 
 # ============================================================
 # CONFIG
 # ============================================================
 
-INPUT_FILE = Path("processed/clean/clean_pages.jsonl")
-OUTPUT_DIR = Path("processed/chunks")
+INPUT_FILE = CLEAN_DIR / "clean_pages.jsonl"
+OUTPUT_DIR = CHUNKS_DIR
 
 OUTPUT_FILE = OUTPUT_DIR / "chunks.jsonl"
 STATS_FILE = OUTPUT_DIR / "chunk_stats.json"

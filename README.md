@@ -1,597 +1,181 @@
-# 🧠 B.Tech Brain — Personal RAG Knowledge System
+# B.Tech Brain: Hybrid RAG over a Personal Academic Corpus
 
-A personal Retrieval-Augmented Generation (RAG) system built to turn a large collection of B.Tech course material into a searchable, question-answering knowledge base.
+A retrieval-augmented generation (RAG) system that turns a large, messy collection of engineering course material (textbooks, lecture slides, scanned notes, assignments) into a question-answering assistant. Its answers are grounded in your own documents, with page-level source citations.
 
-The system processes textbooks, lecture notes, scanned PDFs, assignments, and other academic material using PDF extraction, OCR, semantic embeddings, hybrid retrieval, FAISS, TF-IDF, and Gemini.
-> **Note:** The `processed/` directory contains generated RAG artifacts
-> such as chunks, embeddings, FAISS indexes, TF-IDF indexes, and OCR output.
-> These files are excluded from Git because they can be regenerated using
-> the provided preprocessing scripts.
----
-      B.Tech Course Material
-                             │
-                             ▼
-                  PDF Extraction + OCR
-                             │
-                             ▼
-                       Text Cleaning
-                             │
-                             ▼
-                    Page-level Corpus
-                             │
-                             ▼
-                         Chunking
-                             │
-                             ▼
-                  Sentence Embeddings
-                             │
-                             ▼
-                       FAISS Index
-                             │
-                             ├──────────────┐
-                             ▼              ▼
-                    Semantic Search    TF-IDF Search
-                             │              │
-                             └──────┬───────┘
-                                    ▼
-                            Hybrid Retrieval
-                                    │
-                                    ▼
-                              Top-K Context
-                                    │
-                                    ▼
-                              Gemini LLM
-                                    │
-                                    ▼
-                         Grounded Answer
-                                    │
-                                    ▼
-                              Source Pages
+It handles native and scanned PDFs (with selective OCR), applies quality filtering and page-aware chunking, and combines **dense (FAISS + MiniLM) and sparse (TF-IDF) retrieval**. Google Gemini generates the answer.
 
-## ✨ Overview
-
-**B.Tech Brain** is designed to answer technical questions from a personal academic corpus rather than relying entirely on a general-purpose LLM.
-
-Instead of sending a question directly to an LLM, the system follows above pipeline:
-
-## 🚀 Features 
-### 📚 Large Academic Corpus
-
-The system was developed around a personal B.Tech corpus containing:
-
-7,312 files
-520 PDFs
-32,519 PDF pages
-Multiple semesters and courses
-Textbooks
-Lecture notes
-Reference books
-Assignments
-Course material
-Scanned documents
-
-
-## 🔍 PDF Text Extraction
-
-PDFs are processed using pypdf.
-
-Native PDF text is preserved whenever available.
-
-This is important because many academic PDFs contain useful text that should not be replaced by OCR.
-
-## 👁️ OCR for Scanned PDFs
-
-Scanned and image-heavy PDF pages are processed using:
-
-PyMuPDF
-Tesseract OCR
-300 DPI rendering
-
-OCR is only used when native PDF text is unavailable or insufficient.
-
-The pipeline keeps native text and OCR text logically separate to avoid unnecessarily replacing good PDF text with noisy OCR output.
-
-## 🧹 Corpus Cleaning
-
-The OCR pipeline includes quality checks to avoid inserting obviously bad OCR results into the final corpus.
-
-The cleaning stage checks things such as:
-
-minimum text length
-alphanumeric ratio
-suspicious OCR output
-empty pages
-extremely short OCR results
-
-This produces a cleaner corpus before retrieval.
-
-## ✂️ Page-Aware Chunking
-
-The cleaned corpus is converted into retrieval chunks.
-
-The chunking pipeline uses:
-
-paragraph-aware splitting
-word-based chunk sizing
-overlap between chunks
-maximum page span per chunk
-
-The current corpus contains approximately:
-
-31,057 pages
-14,296 chunks
-
-A maximum page span is used to prevent slide-heavy or sparse documents from producing huge chunks covering unrelated sections.
-
-## 🧠 Semantic Search
-
-The project uses:
-
-sentence-transformers/all-MiniLM-L6-v2
-
-to generate dense vector embeddings.
-
-Embedding dimension:
-
-384
-
-The embeddings are normalized and stored in a FAISS index.
-
-Current index size:
-
-14,296 vectors
-
-## 🔎 Hybrid Retrieval
-
-Pure semantic search can sometimes miss exact technical terminology.
-
-For example, a query containing a specific scientific term may benefit from exact keyword matching.
-
-B.Tech Brain therefore combines:
-
-Semantic Retrieval
-
-Using:
-
-FAISS + MiniLM embeddings
-Keyword Retrieval
-
-Using:
-
-TF-IDF
-
-## 🔍 Retrieval Pipeline
-
-```text
-                Query
-                  │
-        ┌─────────┴─────────┐
-        ▼                   ▼
-   FAISS Search         TF-IDF Search
-        │                   │
-        └─────────┬─────────┘
-                  ▼
-            Score Fusion
-                  │
-                  ▼
-          Duplicate Filtering
-                  │
-                  ▼
-             Top Results
+```mermaid
+flowchart LR
+    A[PDF corpus] --> B[Profile & extract text]
+    B --> C[OCR scanned pages<br/>Tesseract @ 300 DPI]
+    C --> D[Quality filter<br/>clean corpus]
+    D --> E[Page-aware chunking]
+    E --> F[MiniLM embeddings<br/>FAISS index]
+    E --> G[TF-IDF index]
+    Q([Question]) --> H{Hybrid retrieval<br/>65% semantic + 35% keyword}
+    F --> H
+    G --> H
+    H --> I[Top-K context] --> J[Gemini] --> K([Grounded answer + sources])
 ```
 
-Your content below this point will render as normal Markdown.
+## Highlights
 
-## 🤖 RAG Chat
+- **Built for real-world PDFs.** Native text is extracted with `pypdf`. Pages without usable text are rendered at 300 DPI and OCR'd with Tesseract. Native text is never overwritten by noisier OCR output.
+- **Quality filtering.** Pages that are empty, too short, or mostly symbols are rejected before indexing, and the rejected pages are logged for inspection.
+- **Page-aware chunking.** Chunks are about 800 words, split along paragraphs, with 100-word overlap. Each chunk spans at most 5 pages, so slide decks don't merge into one huge chunk.
+- **Hybrid retrieval.** Semantic search catches paraphrases and TF-IDF (unigrams and bigrams) catches exact technical terms. Scores are normalised and fused, and duplicate chunks are filtered out.
+- **Traceable answers.** Every answer cites `[SOURCE n]`, and the CLI shows the file, page range and semantic / keyword / hybrid scores for each retrieved chunk.
+- **Local-first.** Documents are processed and indexed locally. Only the few retrieved chunks are sent to the LLM.
 
-Add your RAG Chat content here.
+## Scale
 
-Current hybrid weighting:
+Built and tested on a personal corpus covering four years of B.Tech coursework:
 
-Semantic retrieval: 65%
-Keyword retrieval:  35%
+| Metric | Value |
+|---|---|
+| PDFs processed | 520 (32,519 pages) |
+| Pages accepted after quality filtering | 31,057 |
+| Accepted text | 57M+ characters |
+| Chunks / FAISS vectors | 14,296 |
+| Embedding model | `all-MiniLM-L6-v2` (384-d, normalised) |
 
-These weights are configurable.
+## Quick start
 
-## 🤖 LLM Generation
+**Requirements:** Python 3.10+, [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) (only needed for scanned PDFs) and a [Gemini API key](https://aistudio.google.com/apikey).
 
-Retrieved context is passed to Gemini for answer generation.
-
-The LLM is instructed to:
-
-use the retrieved knowledge base
-avoid inventing unsupported information
-explicitly state when retrieved information is insufficient
-explain technical concepts clearly
-cite retrieved sources
-
-The LLM therefore acts primarily as the answer-generation and reasoning layer, while retrieval determines what academic material it can use.
-
-## 📖 Source Grounding
-
-Answers include references to retrieved source material.
-
-For example:
-
-[SOURCE 1]
-[SOURCE 2]
-[SOURCE 3]
-
-The CLI also displays:
-
-source file
-page range
-hybrid score
-semantic similarity score
-keyword similarity score
-
-This makes it possible to inspect why a particular chunk was retrieved.
-
-## 🏗️ Project Structure
-
-```text
-my_btech_brain/
-│
-├── rag_chat.py
-├── build_keyword_index.py
-├── build_embeddings.py
-├── chunk_corpus.py
-├── build_clean_corpus.py
-├── extract_pdfs.py
-├── ocr_pdfs.py
-├── render_highres.py
-├── document_profiler.py
-├── inspect_clean_corpus.py
-├── validate_chunks.py
-├── test_retrieval.py
-│
-├── processed/
-│   │
-│   ├── clean/
-│   │   ├── clean_pages.jsonl
-│   │   ├── rejected_pages.jsonl
-│   │   └── clean_corpus_stats.json
-│   │
-│   ├── chunks/
-│   │   ├── chunks.jsonl
-│   │   └── chunk_stats.json
-│   │
-│   ├── embeddings/
-│   │   ├── index.faiss
-│   │   ├── metadata.jsonl
-│   │   └── embedding_stats.json
-│   │
-│   ├── keyword_index/
-│   │   ├── tfidf_vectorizer.pkl
-│   │   ├── tfidf_matrix.pkl
-│   │   └── metadata.jsonl
-│   │
-│   └── ocr/
-│       ├── pdf_pages_ocr.jsonl
-│       └── ocr_errors.jsonl
-│
-└── README.md
-```
-
-The original academic corpus is kept outside the Git repository.
-
-## ⚙️ Technology Stack
-
-Your technology stack content goes here normally.
-
-### 🔧 Installation
-
-Your installation content goes here normally.
-
-### 🚀 Usage
-
-Your usage content goes here normally.
-
-The original academic corpus is kept outside the Git repository.
-
-## ⚙️ Technology Stack
-Component	Technology
-Language	Python
-PDF extraction	pypdf
-PDF rendering	PyMuPDF
-OCR	Tesseract
-OCR integration	pytesseract
-Embeddings	Sentence Transformers
-Embedding model	all-MiniLM-L6-v2
-Vector database	FAISS
-Keyword retrieval	scikit-learn TF-IDF
-LLM	Google Gemini
-Environment	Python virtual environment
-Development	VS Code
-
-## 📊 Current Pipeline Statistics
-
-The current processed corpus contains approximately:
-
-Source files              519
-Processed pages           31,057
-Accepted characters       57M+
-Chunks                    14,296
-Embedding dimension       384
-FAISS vectors             14,296
-
-The PDF processing stage originally handled:
-
-520 PDFs
-32,519 pages
-
-The difference between raw PDF pages and accepted clean pages is intentional: some pages contain no useful extractable content or failed quality checks.
-
-## 🛠️ Installation
-1. Clone the repository
-git clone https://github.com/<your-username>/my_btech_brain.git
-cd my_btech_brain
-2. Create a virtual environment
-
-Windows:
+```bash
+git clone https://github.com/Ajay-Singh-aj/MY_BTECH_BRAIN_RAGBOT.git
+cd MY_BTECH_BRAIN_RAGBOT
 
 python -m venv .venv
+# Windows:      .venv\Scripts\activate
+# macOS/Linux:  source .venv/bin/activate
 
-Activate it:
+pip install -r requirements.txt
+```
 
-.venv\Scripts\Activate.ps1
-3. Install dependencies
+**1. Configure.** Copy the example environment file and fill it in:
 
-Install the required Python packages:
+```bash
+cp .env.example .env        # Windows: copy .env.example .env
+```
 
-pip install pypdf
-pip install Pillow
-pip install PyMuPDF
-pip install pytesseract
-pip install sentence-transformers
-pip install faiss-cpu
-pip install google-genai
-pip install scikit-learn
+| Variable | Purpose | Default |
+|---|---|---|
+| `GEMINI_API_KEY` | Gemini API key (required for chat) | — |
+| `BTECH_CORPUS_DIR` | Folder containing your documents | `./corpus` |
+| `BTECH_PROCESSED_DIR` | Where indexes and intermediate files go | `./processed` |
+| `TESSERACT_CMD` | Path to `tesseract` if it isn't on `PATH` | — |
+| `GEMINI_MODEL` / `EMBEDDING_MODEL` | Model overrides | see [`config.py`](config.py) |
 
+**2. Add documents.** Put PDFs in `corpus/` (or the folder set in `BTECH_CORPUS_DIR`). Any folder structure works, for example:
 
-## 🔑 API Key Configuration
-
-The project uses the Gemini API for answer generation.
-
-Set your API key as an environment variable.
-
-PowerShell:
-
-$env:GEMINI_API_KEY="YOUR_API_KEY"
-
-Verify:
-
-python -c "import os; print(bool(os.getenv('GEMINI_API_KEY')))"
-
-Expected:
-
-True
-Important
-
-Never commit API keys to GitHub.
-
-Do not put the key directly inside Python source code.
-
-Add .env, secrets, and local configuration files to .gitignore.
-
-## 👁️ Tesseract Installation
-
-OCR requires Tesseract.
-
-On Windows, install Tesseract and make sure the executable is available.
-
-Example path:
-
-C:\Program Files\Tesseract-OCR\tesseract.exe
-
-The OCR scripts can explicitly configure the executable path.
-
-## 📥 Adding Your Own Corpus
-
-The original project uses an external course directory.
-
-```text
-courses/
-├── CHE221/
-├── CHE311/
-├── CHE352/
-├── GenAI/
-├── ESO201/
+```
+corpus/
+├── Sem 3/CHE221/...
+├── Sem 5/ESO201/...
 └── ...
 ```
-You can replace this with your own academic corpus.
 
-The corpus itself is intentionally not included in this repository because it may contain copyrighted textbooks and personal academic material.
+**3. Build the indexes:**
 
-## 🔄 Building the Pipeline
+```bash
+python -m pipeline.run_all                  # all steps
+python -m pipeline.run_all --from chunk     # re-run from a given step
+```
 
-The general processing sequence is:
+**4. Chat:**
 
-1. Inventory and profile documents
-python document_profiler.py
-2. Extract PDF text
-python extract_pdfs.py
-3. Run OCR
-python ocr_pdfs.py
-4. Build the clean corpus
-python build_clean_corpus.py
-5. Create chunks
-python chunk_corpus.py
-6. Build embeddings
-python build_embeddings.py
-7. Build keyword index
-python build_keyword_index.py
-8. Start the RAG system
+```bash
 python rag_chat.py
+```
 
-
-## 💬 Example
-### B.Tech Brain - Hybrid RAG
-=================================================================
-
-B.Tech Brain is ready.
-Type 'exit' to quit.
-
+```text
 You > What is the first law of thermodynamics?
 
-The system retrieves relevant thermodynamics material and generates a grounded response using the retrieved context.
+Searching your B.Tech knowledge base...
+Generating answer...
 
-## 🧪 Retrieval Testing
+=================================================================
+ANSWER
+=================================================================
+The first law states that energy cannot be created or destroyed ... [SOURCE 1]
 
-The project includes retrieval testing to inspect the quality of semantic search.
+### Sources
+1. Sem 3/CHE221/thermo_notes.pdf
+   Pages: 1-3
+   Hybrid: 0.9100 | Vector: 0.6033 | Keyword: 0.4200
+```
 
-Example:
+*(Output format is shown with illustrative scores.)*
 
-python test_retrieval.py
+## Pipeline
 
-Questions can be tested against the FAISS index to determine whether relevant academic material appears among the retrieved results.
+Each step reads the previous step's output from `processed/`, so steps can be re-run on their own with `python -m pipeline.<module>`.
 
-## 🎯 Design Goals
+| Step | Module | Output |
+|---|---|---|
+| 1. Profile documents | `pipeline.profile_documents` | `document_profile.csv` |
+| 2. Extract native text | `pipeline.extract_pdfs` | `pdf_pages.jsonl` |
+| 3. OCR scanned pages | `pipeline.ocr_pdfs` | `ocr/pdf_pages_ocr.jsonl` |
+| 4. Quality-filter | `pipeline.build_clean_corpus` | `clean/clean_pages.jsonl` |
+| 5. Chunk | `pipeline.chunk_corpus` | `chunks/chunks.jsonl` |
+| 6. Embed + FAISS | `pipeline.build_embeddings` | `embeddings/index.faiss` |
+| 7. TF-IDF index | `pipeline.build_keyword_index` | `keyword_index/*.pkl` |
 
-The project is designed around several principles.
+Retrieval settings (candidate pool size, final top-K, semantic/keyword weights, context budget) are constants at the top of [`rag_chat.py`](rag_chat.py).
 
-1. Retrieval before generation
+## Inspection and debugging tools
 
-The LLM should not be the only source of knowledge.
+| Command | Purpose |
+|---|---|
+| `python -m tools.test_retrieval` | Interactive semantic-search check, without the LLM |
+| `python -m tools.validate_chunks` | Schema check for every chunk |
+| `python -m tools.inspect_clean_corpus` | Corpus statistics and per-document distribution |
+| `python -m tools.inspect_ocr` | OCR coverage and error summary |
+| `python -m tools.inspect_document "<path>"` | Extracted text of a single document |
+| `python -m tools.render_highres "<path>" <page>` | Render one page at 300 DPI to check OCR input |
+| `python -m tools.inspect_courses` / `analyse_dataset` / `create_inventory` | Explore the raw corpus before processing |
 
-Relevant material should first be retrieved from the user's own corpus.
+## Project structure
 
-2. Grounded answers
+```
+├── rag_chat.py           # interactive hybrid-RAG chat (entry point)
+├── config.py             # paths, models and environment settings
+├── pipeline/             # ingestion: profile → extract → OCR → clean → chunk → index
+├── tools/                # inspection, validation and debugging scripts
+├── requirements.txt
+└── .env.example
+```
 
-The model should prefer information present in retrieved documents.
+`corpus/` and `processed/` are git-ignored. The source material may include copyrighted textbooks, and every generated artifact can be rebuilt from the pipeline.
 
-3. Source traceability
+## Limitations
 
-Answers should be traceable back to academic source files and page ranges.
+- Semantic and keyword scores are fused with fixed weights; there is no learned or cross-encoder reranker yet.
+- Retrieval quality hasn't been measured against a benchmark (Recall@K, MRR) yet.
+- OCR quality depends on scan quality; equations, tables and diagrams are not handled specially.
+- The interface is a CLI with no conversation memory across turns.
 
-4. Local control of the knowledge base
+## Roadmap
 
-The academic corpus remains under the user's control.
+- [x] PDF extraction, selective OCR, quality filtering, page-aware chunking
+- [x] Dense retrieval (MiniLM + FAISS) with Gemini answer generation
+- [x] Hybrid dense + TF-IDF retrieval with candidate expansion and duplicate suppression
+- [ ] Cross-encoder reranking and query expansion
+- [ ] Evaluation set of 50–100 questions; Recall@K, Precision@K and MRR; tuning the fusion weights
+- [ ] Conversation history and follow-up questions
+- [ ] Web UI (Streamlit / Gradio) with page-level document navigation
+- [ ] Course and semester filters; table-, equation- and diagram-aware extraction
 
-5. Modular architecture
+## Privacy
 
-Each stage can be improved independently:
+All extraction, OCR, chunking and indexing happens on your machine. When you ask a question, only the top retrieved chunks and the question are sent to the Gemini API. Review your LLM provider's data policy before indexing sensitive material. Keep your API key in `.env`, which is git-ignored, and never in source code.
 
-Ingestion
-   ↓
-OCR
-   ↓
-Cleaning
-   ↓
-Chunking
-   ↓
-Embeddings
-   ↓
-Retrieval
-   ↓
-Reranking
-   ↓
-Generation
+## Author
 
+**Ajay Singh** · [GitHub @Ajay-Singh-aj](https://github.com/Ajay-Singh-aj)
 
-## 🚧 Current Limitations
+## License
 
-This is an actively developed project and is not yet a production-grade knowledge system.
-
-Current limitations include:
-
-Retrieval can still return semantically related but non-optimal chunks.
-TF-IDF and vector scores are currently combined using fixed weights.
-A dedicated reranker has not yet been added.
-Source metadata presentation is still being refined.
-OCR quality depends on the original scan quality.
-Some pages contain little or no useful text.
-The LLM API can experience temporary service unavailability.
-The current interface is CLI-based.
-Conversation memory is limited.
-There is currently no automated large-scale retrieval benchmark.
-The corpus contains material with different document quality and structure.
-
-
-## 🗺️ Roadmap
-### ✅ Phase 1 — Knowledge ingestion
- PDF inventory
- PDF text extraction
- OCR
- OCR quality filtering
- Clean corpus
- Page-aware chunking
- 
-### ✅ Phase 2 — Basic RAG
- Sentence embeddings
- FAISS vector index
- Semantic retrieval
- Gemini integration
- Grounded answer generation
- 
-### 🚧 Phase 3 — Retrieval improvements
- TF-IDF keyword retrieval
- Hybrid retrieval
- Candidate expansion
- Duplicate suppression
- Retrieval reranker
- Query expansion
- Better technical-term matching
- Automatic retrieval evaluation
-
-### 🔜 Phase 4 — Evaluation
- Build 50–100 benchmark questions
- Measure Recall@K
- Measure Precision@K
- Measure MRR
- Compare FAISS vs hybrid retrieval
- Tune retrieval weights
- Evaluate answer grounding
- 
-### 🔜 Phase 5 — User Experience
- Conversation history
- Follow-up questions
- Better source display
- Page-level document navigation
- Web interface
- Streamlit/Gradio interface
-
- 
-## 🔭 Future
- Cross-encoder reranking
- Better mathematical retrieval
- Table-aware extraction
- Image/diagram understanding
- Multimodal document retrieval
- Course-aware retrieval
- Semester/course filters
- Personal study analytics
-
- 
-## 🔐 Privacy
-
-The academic corpus is intended to remain local.
-
-The retrieval pipeline processes the documents locally:
-
-PDF
- ↓
-Extraction/OCR
- ↓
-Cleaning
- ↓
-Chunking
- ↓
-Embeddings
- ↓
-FAISS/TF-IDF
-
-Only the selected retrieved context is sent to the configured LLM API for answer generation.
-
-Users should review the privacy and data-handling policies of their chosen LLM provider before using sensitive documents.
-
-
-
-## 👨‍💻 Author
-
-Ajay Singh
-
-B.Tech student building a personal AI-powered academic knowledge system.
-```text
-
-              
+Released under the [MIT License](LICENSE).

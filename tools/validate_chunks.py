@@ -1,7 +1,8 @@
 import json
 from pathlib import Path
+from config import CHUNKS_DIR
 
-FILE = Path("processed/chunks/chunks.jsonl")
+FILE = CHUNKS_DIR / "chunks.jsonl"
 
 required = [
     "chunk_id",

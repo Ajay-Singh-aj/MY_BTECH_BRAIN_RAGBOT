@@ -1,7 +1,5 @@
-import os
 import json
 import pickle
-from pathlib import Path
 
 import faiss
 import numpy as np
@@ -9,22 +7,22 @@ from sentence_transformers import SentenceTransformer
 from sklearn.metrics.pairwise import cosine_similarity
 from google import genai
 
-
-# ============================================================
-# CONFIG
-# ============================================================
-
-BASE_DIR = Path(__file__).resolve().parent
-
-FAISS_INDEX_FILE = (
-    BASE_DIR / "processed" / "embeddings" / "index.faiss"
+from config import (
+    EMBEDDING_MODEL,
+    EMBEDDINGS_DIR,
+    GEMINI_API_KEY,
+    GEMINI_MODEL,
+    KEYWORD_DIR,
 )
 
-FAISS_METADATA_FILE = (
-    BASE_DIR / "processed" / "embeddings" / "metadata.jsonl"
-)
 
-KEYWORD_DIR = BASE_DIR / "processed" / "keyword_index"
+# ============================================================
+# CONFIG (paths and model names come from config.py / .env)
+# ============================================================
+
+FAISS_INDEX_FILE = EMBEDDINGS_DIR / "index.faiss"
+
+FAISS_METADATA_FILE = EMBEDDINGS_DIR / "metadata.jsonl"
 
 TFIDF_VECTORIZER_FILE = (
     KEYWORD_DIR / "tfidf_vectorizer.pkl"
@@ -37,16 +35,6 @@ TFIDF_MATRIX_FILE = (
 KEYWORD_METADATA_FILE = (
     KEYWORD_DIR / "metadata.jsonl"
 )
-
-
-# ============================================================
-# MODELS
-# ============================================================
-
-EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
-
-# Current Gemini model used by your working setup.
-GEMINI_MODEL = "gemini-3.8-flash"
 
 
 # ============================================================
@@ -72,13 +60,21 @@ MAX_CONTEXT_CHARS = 24000
 # GEMINI
 # ============================================================
 
-API_KEY = os.getenv("GEMINI_API_KEY")
+API_KEY = GEMINI_API_KEY
 
 if not API_KEY:
-    raise RuntimeError(
-        "GEMINI_API_KEY environment variable not found.\n"
-        "Set it in PowerShell before running the program."
+    raise SystemExit(
+        "GEMINI_API_KEY is not set.\n"
+        "Add it to a .env file in the project root (see .env.example) "
+        "or set it as an environment variable."
     )
+
+for required in (FAISS_INDEX_FILE, FAISS_METADATA_FILE, TFIDF_VECTORIZER_FILE, TFIDF_MATRIX_FILE):
+    if not required.exists():
+        raise SystemExit(
+            f"Missing index file: {required}\n"
+            "Build the indexes first: python -m pipeline.run_all"
+        )
 
 client = genai.Client(api_key=API_KEY)
 

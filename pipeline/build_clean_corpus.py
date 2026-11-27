@@ -2,10 +2,11 @@ import json
 import re
 from collections import Counter
 from pathlib import Path
+from config import OCR_DIR, CLEAN_DIR
 
 
-INPUT_FILE = Path("processed/ocr/pdf_pages_ocr.jsonl")
-OUTPUT_DIR = Path("processed/clean")
+INPUT_FILE = OCR_DIR / "pdf_pages_ocr.jsonl"
+OUTPUT_DIR = CLEAN_DIR
 
 OUTPUT_FILE = OUTPUT_DIR / "clean_pages.jsonl"
 REJECTED_FILE = OUTPUT_DIR / "rejected_pages.jsonl"

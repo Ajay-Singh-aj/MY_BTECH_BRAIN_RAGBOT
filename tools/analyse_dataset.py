@@ -1,7 +1,8 @@
 from pathlib import Path
 from collections import Counter, defaultdict
+from config import require_corpus
 
-COURSES_DIR = Path(r"C:\Users\ajay singh\Desktop\courses")
+COURSES_DIR = require_corpus()
 
 # File types that are potentially useful for our knowledge base
 USEFUL_EXTENSIONS = {
